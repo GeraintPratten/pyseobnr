@@ -408,16 +408,20 @@ def eccentric_anomaly_from_mean_anomaly(mean_anomaly: float, eccentricity: float
 
             \\ell = E - e sin E
     """
+
     if not np.isfinite(mean_anomaly) or not 0 <= eccentricity < 1:
         raise ValueError("Expected finite mean_anomaly and 0 <= eccentricity < 1.")
+    if eccentricity == 0.0:
+        return float(mean_anomaly)
 
-    def func(E):
-        return E - eccentricity * np.sin(E) - mean_anomaly
+    def func(eccentric_ano: float):
+        return eccentric_ano - eccentricity * np.sin(eccentric_ano) - mean_anomaly
 
     root, _, status, _ = fsolve(func, x0=mean_anomaly, full_output=True)
     if status == 1:
         return float(root[0])
 
+    # |E - mean_anomaly| <= e < 1 rad
     return brentq(func, mean_anomaly - np.pi, mean_anomaly + np.pi, xtol=1e-15)
 
 
