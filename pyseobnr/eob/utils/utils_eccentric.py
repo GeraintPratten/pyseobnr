@@ -11,7 +11,7 @@ from typing import Literal
 import numpy as np
 from pygsl_lite import spline
 from scipy.interpolate import CubicSpline
-from scipy.optimize import fsolve, root_scalar
+from scipy.optimize import brentq, fsolve, root_scalar
 
 from ..utils.containers import EOBParams
 
@@ -408,14 +408,17 @@ def eccentric_anomaly_from_mean_anomaly(mean_anomaly: float, eccentricity: float
 
             \\ell = E - e sin E
     """
+    if not np.isfinite(mean_anomaly) or not 0 <= eccentricity < 1:
+        raise ValueError("Expected finite mean_anomaly and 0 <= eccentricity < 1.")
 
-    def func(eccentric_ano: float):
-        return eccentric_ano - eccentricity * np.sin(eccentric_ano) - mean_anomaly
+    def func(E):
+        return E - eccentricity * np.sin(E) - mean_anomaly
 
-    res = fsolve(func, x0=mean_anomaly, full_output=True)
-    if res[2] != 1:
-        raise RuntimeError(f"An error occurred during the minimization: {res[3]}")
-    return float(res[0])
+    root, _, status, _ = fsolve(func, x0=mean_anomaly, full_output=True)
+    if status == 1:
+        return float(root[0])
+
+    return brentq(func, mean_anomaly - np.pi, mean_anomaly + np.pi, xtol=1e-15)
 
 
 def true_anomaly_from_eccentric_anomaly(eccentric_anomaly: float, eccentricity: float):
